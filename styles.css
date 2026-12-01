@@ -567,25 +567,50 @@ h1 {
    flex-direction: column;
    align-items: center;
    justify-content: center;
-   gap: 5px;
-   padding: 12px 8px;
-   border: 1px solid rgba(15, 23, 42, .06);
-   border-radius: 16px;
-   background: var(--sf);
-   box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
+   gap: 6px;
+   padding: 10px 8px;
+   border: 1px solid rgba(255, 255, 255, .75);
+   border-radius: 14px;
+   background: rgba(255, 255, 255, .62);
+   -webkit-backdrop-filter: blur(12px);
+   backdrop-filter: blur(12px);
+   box-shadow: 0 2px 8px rgba(15, 23, 42, .06);
    line-height: 1.2;
    text-align: center;
-   transition: transform .15s, box-shadow .15s
+   transition: transform .15s, background-color .15s, box-shadow .15s
+}
+
+@media (hover: hover) and (pointer: fine) {
+   .quick-action:hover {
+      background: rgba(255, 255, 255, .8)
+   }
 }
 
 .quick-action:active {
-   transform: scale(.97)
+   transform: scale(.97);
+   background: rgba(255, 255, 255, .85)
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+   .quick-action {
+      background: rgba(255, 255, 255, .94)
+   }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+   .quick-action,
+   .quick-action:hover,
+   .quick-action:active {
+      background: #fff;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none
+   }
 }
 
 .quick-action .quick-icon {
-   width: 32px;
-   height: 32px;
-   border-radius: 10px
+   width: 28px;
+   height: 28px;
+   border-radius: 9px
 }
 
 .quick-action .quick-icon svg.i {
@@ -597,7 +622,7 @@ h1 {
    max-width: 100%;
    overflow: hidden;
    color: #0F172A;
-   font-size: 13px;
+   font-size: 12.5px;
    font-weight: 600;
    text-overflow: ellipsis;
    white-space: nowrap
@@ -605,14 +630,14 @@ h1 {
 
 .quick-action .quick-price {
    max-width: calc(100% + 18px);
-   min-height: 20px;
-   padding: 3px 8px;
+   min-height: 17px;
+   padding: 2px 7px;
    overflow: hidden;
    border-radius: 999px;
-   font-size: 11px;
+   font-size: 10.5px;
    font-weight: 600;
    font-variant-numeric: tabular-nums;
-   line-height: 14px;
+   line-height: 13px;
    text-overflow: ellipsis;
    white-space: nowrap
 }
