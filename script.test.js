@@ -344,6 +344,23 @@ test('category editor is collapsed by default and supports editing', () => {
  assert.match(html, /Save category/);
 });
 
+test('everyday grocery and retailer icons are available to categories and presets', () => {
+ const run = app();
+ const icons = ['meat', 'chicken', 'beef', 'vegetable', 'shopping', 'store', 'costco', 'noFrills'];
+ for (const icon of icons) {
+  assert.equal(run(`PICK.includes('${icon}')`), true, `${icon} should be selectable`);
+  assert.match(run(`ic('${icon}')`), /<svg class="i"/, `${icon} should have an SVG`);
+ }
+ run(`categoryEditorOpen=true;presetEditorOpen=true`);
+ const html = run('manage()');
+ for (const icon of icons) assert.match(html, new RegExp(`data-v="${icon}"`));
+ assert.match(html, /aria-label="No Frills icon"/);
+ assert.match(html, />No Frills<\/option>/);
+ const categoryData = JSON.stringify(icons.map((icon,index)=>({id:String(index),name:icon,icon})));
+ const normalized = JSON.parse(run(`JSON.stringify(normalize({cats:${categoryData},exp:[],categoryDefaultsAdded:true}).cats.map(category=>category.icon))`));
+ assert.deepEqual(normalized, icons);
+});
+
 test('budget validation updates, rejects invalid values, and removes budgets', () => {
  const run = app();
  run("toast=()=>{};let input={validity:{badInput:false},value:'50.25',focus(){this.focused=true}}");

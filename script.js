@@ -29,6 +29,18 @@ book:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 21h15"/>',
 plane:'<path d="M21 3L10 14M21 3l-7 18-4-7-7-4z"/>',
 paw:'<circle cx="7" cy="10" r="1.800"/><circle cx="17" cy="10" r="1.800"/><circle cx="10.500" cy="6" r="1.800"/><circle cx="13.500" cy="6" r="1.800"/><path d="M12 12c-3 0-5 3-4 5.500 1 2 3 1.500 4 1.500s3 .5 4-1.500c1-2.500-1-5.500-4-5.500z"/>',
 tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.500" cy="8.500" r="1"/>',
+meat:'<path d="M7.5 5.5c2-2 5.5-2 8 0l3 3c2.5 2.5 2.5 6 0 8.5s-6 2.5-8.5 0l-3-3c-2.5-2.5-2.5-6 0-8.5zM5 8l-2-2m0 0 2-2m-2 2-2 2m18 10 2 2m0 0-2 2m2-2 2-2"/><circle cx="12" cy="11" r="2"/>',
+chicken:'<path d="M8 7c2-3 7-3 9 0 2 3 1 6-1 8l2 2-2 2-3-2c-2 1-5 1-7-1l-2 2-2-2 2-3c-1-2-1-4 0-6l-2-2 2-2z"/><circle cx="14" cy="9" r=".7"/>',
+beef:'<path d="M5 9 2 6l5 1c3-3 7-3 10 0l5-1-3 4c1 4-2 8-7 8S4 14 5 9z"/><path d="M8 12h.01M16 12h.01M10 15c1.3 1 2.7 1 4 0"/>',
+vegetable:'<path d="M12 7c-1-3 0-5 3-6M12 7c2-3 4-3 6-2M12 7c-3-2-5-2-7 0"/><path d="M8 8c2-2 6-2 8 0l-1 8-3 5-3-5z"/><path d="M9 11h6m-5 3h4"/>',
+fruit:'<path d="M12 8c-5-3-9 1-8 6 1 5 4 8 8 6 4 2 7-1 8-6 1-5-3-9-8-6zM12 8c0-3 2-5 5-5M12 8c-2-2-4-2-6-1"/>',
+dairy:'<path d="M8 3h8l2 4v14H6V7zM8 3l-2 4h12l-2-4M9 11h6v5H9z"/>',
+bread:'<path d="M4 20V9a3 3 0 013-3c1 0 2 .5 2.5 1.3A4 4 0 0117 9v11z"/><path d="M9 12v2m4-2v2"/>',
+shopping:'<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 016 0v2M3 4h2l1 4"/>',
+store:'<path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6"/><path d="M3 10a2 2 0 004 0 2 2 0 004 0 2 2 0 004 0 2 2 0 004 0 2 2 0 004 0"/>',
+costco:'<path d="M3 9h18v11H3zM2 9l2-5h16l2 5M7 13h4v3H7zm7 0h3v7h-3z"/><path d="M6 4v5m4-5v5m4-5v5m4-5v5"/>',
+noFrills:'<path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6"/><path d="m8 6 .5 1.5L10 8l-1.5.5L8 10l-.5-1.5L6 8l1.5-.5zM16 6l.5 1.5L18 8l-1.5.5L16 10l-.5-1.5L14 8l1.5-.5z"/>',
+household:'<path d="M9 4h6l1 3v14H8V7zM10 4V2h4v2M8 10h8m-5 3h2"/>',
 trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
 edit:'<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L8 18l-4 1 1-4z"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',
@@ -45,7 +57,9 @@ csv:'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/>',
 save:'<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>',
 load:'<path d="M12 16V4M6 10l6-6 6 6M4 20h16"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]||IC.tag}</svg>`;
-const PICK=['cart','home','bolt','wifi','fuel','bag','food','car','subway','bus','bike','coffee','shirt','music','camera','briefcase','leaf','wrench','baby','dumbbell','phone','laptop','graduation','wallet','heart','film','gift','book','plane','paw','tag'];
+const PICK=['cart','home','bolt','wifi','fuel','bag','food','car','subway','bus','bike','coffee','shirt','music','camera','briefcase','leaf','wrench','baby','dumbbell','phone','laptop','graduation','wallet','heart','film','gift','book','plane','paw','meat','chicken','beef','vegetable','fruit','dairy','bread','shopping','store','costco','noFrills','household','tag'];
+const ICON_LABELS={noFrills:'No Frills'};
+const iconLabel=icon=>ICON_LABELS[icon]||icon.charAt(0).toUpperCase()+icon.slice(1);
 const COL=['#059669','#312E81','#B45309','#1E9BFF','#0284C7','#F0529C','#E8503A','#0F766E','#EF4B6C','#A855F7','#64748B','#84CC16','#DC2626','#2563EB','#0E7490','#7C3AED','#C026D3','#EA580C','#65A30D','#DB2777','#334155','#92400E','#CA8A04'];
 const LEGACY_COLORS=new Map([['Groceries',['#2FBF71',COL[0]]],['Rent',['#6C63FF',COL[1]]],['Utilities',['#F5B700',COL[2]]],['Gas',['#FF7A45',COL[4]]],['Transport',['#14B8A6',COL[7]]]]);
 const DEF=[['Groceries','cart',0],['Rent','home',1],['Utilities','bolt',2],['Phone & Internet','wifi',3],['Gas','fuel',4],['Shopping','bag',15],['Dining Out','food',6],['Transport','car',7],['TTC','subway',12],['Health','heart',8],['Fun','film',9],['Miscellaneous','tag',10]];
@@ -448,7 +462,7 @@ function quickPresetManager(){
   <label>Label<input id="preset-label" maxlength="40" value="${esc(preset?.label||'')}" placeholder="e.g. No Frills"></label>
   <label>Category<select id="preset-category"><option value="">Choose a category</option>${category&&!S.cats.some(c=>c.id===category)?`<option value="${esc(category)}" selected>Missing category — choose another</option>`:''}${S.cats.map(c=>`<option value="${esc(c.id)}" ${c.id===category?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
   <label>Expense type<select id="preset-type">${Object.values(SPENDING_TYPES).map(type=>`<option ${type===(preset?.expenseType||'Necessary')?'selected':''}>${type}</option>`).join('')}</select></label>
-  <label>Icon<select id="preset-icon">${PICK.map(icon=>`<option value="${icon}" ${icon===(preset?.icon||'tag')?'selected':''}>${esc(icon)}</option>`).join('')}</select></label>
+  <label>Icon<select id="preset-icon">${PICK.map(icon=>`<option value="${icon}" ${icon===(preset?.icon||'tag')?'selected':''}>${esc(iconLabel(icon))}</option>`).join('')}</select></label>
   <label>Price mode<select id="preset-price-mode"><option value="variable" ${preset?.defaultAmount==null?'selected':''}>Ask for price</option><option value="fixed" ${preset?.defaultAmount!=null?'selected':''}>Fixed price</option></select></label>
   <label id="preset-amount-field" ${preset?.defaultAmount==null?'hidden':''}>Default amount<input id="preset-amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${preset?.defaultAmount??''}"></label>
   <label>Fixed-price action<select id="preset-submit"><option value="review" ${!preset?.autoSubmit?'selected':''}>Confirm amount before saving</option><option value="instant" ${preset?.autoSubmit?'selected':''}>Log instantly</option></select></label>
@@ -469,7 +483,7 @@ function manage(){
  }).join('')}</div>`:empty('No categories yet.','grid')}
  ${categoryEditorOpen?`<div class="category-editor" id="category-editor"><h2>${categoryToEdit?'Edit category':'Add a category'}</h2><input id="cn" placeholder="Name, e.g. Pets" maxlength="24" aria-label="Category name" value="${categoryToEdit?esc(categoryToEdit.name):''}">
  <div class="budget-field"><span>Monthly category limit <small>Optional</small></span>${budgetInput('category-budget','budget','Monthly category limit',categoryToEdit?.budget||null)}</div>
- <div class="pick" id="pi">${PICK.map(p=>`<button data-a="pi" data-v="${p}" class="${p===newIcon?'on':''}" aria-label="${p} icon" ${iconAvailable(p)?'':'disabled'}>${ic(p)}</button>`).join('')}</div>
+ <div class="pick" id="pi">${PICK.map(p=>`<button data-a="pi" data-v="${p}" class="${p===newIcon?'on':''}" aria-label="${esc(iconLabel(p))} icon" title="${esc(iconLabel(p))}" ${iconAvailable(p)?'':'disabled'}>${ic(p)}</button>`).join('')}</div>
  <div class="pick sw" id="pc">${COL.map(c=>`<button data-a="pcol" data-v="${c}" style="background:${c}" class="${c===newCol?'on':''}" aria-label="Color ${c}" ${colorAvailable(c)?'':'disabled'}></button>`).join('')}</div>
  <button class="btn" data-a="ac" ${newIcon&&newCol?'':'disabled'}>${categoryToEdit?'Save category':'Add category'}</button><button class="btn ghost" data-a="cancel-edit-cat">Cancel</button></div>`:'<div id="category-editor" hidden></div>'}</div>
  ${quickPresetManager()}

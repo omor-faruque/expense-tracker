@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pocketbook-app-v1';
+const CACHE_NAME = 'pocketbook-app-v2';
 const APP_FILES = [
   './',
   './index.html',

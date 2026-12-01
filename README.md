@@ -65,7 +65,9 @@ budget sheet on Home and Reports. Optional category limits can be set while
 adding or editing categories. Category progress turns amber at 80% and red at
 100%; discretionary cap progress turns red above 90%.
 In More, use Add category to expand the category editor; existing categories
-can also be edited there. The Reports summary combines total spending and
+can also be edited there. Category and quick-log icons include everyday grocery
+items, shopping, household goods, and storefronts such as Costco and No Frills.
+The Reports summary combines total spending and
 expense count with a budget setup action or remaining budget and progress.
 The remaining budget also opens the budget editor, and amounts resize to fit
 narrow screens. Other currency preferences are preserved. Spending by Category
