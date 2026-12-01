@@ -59,9 +59,22 @@ const defaultSpendingType=name=>NECESSARY_CATEGORIES.has(name.trim().toLowerCase
 const validSpendingType=value=>typeof value==='string'&&Object.hasOwn(SPENDING_TYPES,value);
 const spendingTypeFor=(expense,categories)=>validSpendingType(expense.spendingType)?expense.spendingType:categories.find(c=>c.id===expense.cat)?.spendingType||'discretionary';
 
-const fresh=()=>({cats:DEF.map((d,i)=>({id:'c'+i,name:d[0],icon:d[1],color:COL[d[2]],spendingType:defaultSpendingType(d[0])})),exp:[],recurring:[],currency:'CAD',heroGlass:50,categoryDefaultsAdded:true});
 const validAmount=value=>Number.isFinite(Number(value))&&Number(value)>0&&Math.round(Number(value)*100)>0;
 const roundedAmount=value=>Math.round(Number(value)*100)/100;
+function defaultQuickPresets(cats){
+ return [
+  ['TTC','TTC','Necessary','subway',6.60,true],
+  ['No Frills','Groceries','Necessary','cart',null,false],
+  ['Coffee','Dining Out','Discretionary','coffee',4.50,false],
+  ['Lunch','Dining Out','Discretionary','food',15,false]
+ ].map(([label,category,expenseType,icon,defaultAmount,autoSubmit],i)=>({
+  id:'preset-default-'+i,label,category:cats.find(c=>c.name.trim().toLowerCase()===category.toLowerCase())?.id||null,expenseType,icon,defaultAmount,autoSubmit
+ }));
+}
+const fresh=()=>{
+ const cats=DEF.map((d,i)=>({id:'c'+i,name:d[0],icon:d[1],color:COL[d[2]],spendingType:defaultSpendingType(d[0])}));
+ return {cats,exp:[],recurring:[],quickPresets:defaultQuickPresets(cats),currency:'CAD',heroGlass:50,categoryDefaultsAdded:true};
+};
 const normalizeHeroGlass=value=>Number.isInteger(value)?Math.min(100,Math.max(0,value)):50;
 // Validates stored/imported data; colors and ids end up in HTML attributes, so they must be sanitized.
 function normalize(d){
@@ -82,6 +95,7 @@ function normalize(d){
   cats,
   exp:d.exp.filter(e=>e&&e.id!=null&&DATE_RE.test(e.date)&&isFinite(e.amt)&&+e.amt>0).map(e=>({id:String(e.id),cat:String(e.cat),amt:Math.round(+e.amt*100)/100,note:String(e.note||'').slice(0,40),date:e.date,spendingType:spendingTypeFor({...e,cat:String(e.cat)},cats),...(e.recurringId!=null?{recurringId:String(e.recurringId)}:{})})),
   recurring:Array.isArray(d.recurring)?d.recurring.filter(r=>r&&r.id!=null&&r.cat!=null&&validAmount(r.amt)&&Number.isInteger(r.day)&&r.day>=1&&r.day<=31&&MONTH_RE.test(r.nextMonth)).map(r=>({id:String(r.id),cat:String(r.cat),amt:roundedAmount(r.amt),note:String(r.note||'').slice(0,40),spendingType:spendingTypeFor({...r,cat:String(r.cat)},cats),day:r.day,nextMonth:r.nextMonth,paused:r.paused===true})):[],
+  quickPresets:Array.isArray(d.quickPresets)?d.quickPresets.filter(p=>p&&p.id!=null&&typeof p.label==='string'&&p.label.trim()&&Object.values(SPENDING_TYPES).includes(p.expenseType)&&(p.defaultAmount==null||p.defaultAmount===''||validAmount(p.defaultAmount))).map(p=>({id:String(p.id),label:p.label.trim().slice(0,40),category:p.category==null?null:String(p.category),expenseType:p.expenseType,icon:PICK.includes(p.icon)?p.icon:'tag',defaultAmount:p.defaultAmount==null||p.defaultAmount===''?null:roundedAmount(p.defaultAmount),autoSubmit:p.autoSubmit===true})):defaultQuickPresets(cats),
   ...('budget' in d?{budget:Math.max(0,+d.budget||0)}:{}),
   ...(validAmount(d.discretionaryBudget)?{discretionaryBudget:roundedAmount(d.discretionaryBudget)}:{}),
   currency:CUR.includes(d.currency)?d.currency:'CAD',
@@ -91,7 +105,7 @@ function normalize(d){
 let S;
 try{S=normalize(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=null}
 if(!S)S=fresh();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save – storage full?')}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('Could not save – storage full?');return false}};
 
 const $=id=>document.getElementById(id);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -115,6 +129,7 @@ const buzz=()=>navigator.vibrate&&navigator.vibrate(8);
 
 let tab='ov',mk=today().slice(0,7),selCat=null,newIcon='tag',newCol=COL[0],editing=null,editingCat=null,expenseStep=0,expenseCalendarMonth=today().slice(0,7),backspaceTimer=null,backspaceHoldTriggered=false,reportCache=null,fcat=null,q='',undoFn=null;
 let selectedSpendingType='necessary';
+let presetEditorOpen=false,editingPreset=null,presetFlow=false,undoMessage='Restored';
 let reportMode='cumulative';
 let heroExpanded=false;
 let spendingFilter='all',categoryEditorOpen=false,budgetModalOpen=false,budgetTrigger=null;
@@ -161,10 +176,11 @@ function dayLabel(s){
  if(s===iso(y))return'Yesterday';
  return new Date(s+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
 }
-function toast(m,undo){
+function toast(m,undo,successMessage='Restored'){
  const t=$('toast');
  t.innerHTML=`<span>${esc(m)}${undo?' ·':''}</span>${undo?'<button data-a="undo">Undo</button>':''}`;
  undoFn=undo||null;
+ undoMessage=successMessage;
  t.classList.add('show');clearTimeout(t._h);
  t._h=setTimeout(()=>{t.classList.remove('show');undoFn=null},undo?4500:1800);
 }
@@ -316,12 +332,11 @@ function overview(list,tot){
    ${discretionaryCap(discretionaryCents,true)}
   </div></div></div>
  </section></div>
- <div class="quick-actions" aria-label="Quick actions">
-  <button class="quick-action" data-a="add">${ic('plus')}<span>Add Expense</span></button>
-  <button class="quick-action" data-a="category-settings">${ic('grid')}<span>Categories</span></button>
-  <button class="quick-action" data-a="budget-setup">${ic('wallet')}<span>Budgets</span></button>
-  <button class="quick-action" data-a="tab" data-v="reports">${ic('chart')}<span>Reports</span></button>
+ <section class="quick-section" aria-labelledby="quick-heading"><div class="section-heading"><h2 id="quick-heading">Quick Add</h2><button type="button" class="see-all" data-a="preset-settings" aria-label="Edit quick-log presets">Edit</button></div>
+ <div class="quick-actions" role="group" aria-label="Quick-log presets">
+  ${S.quickPresets.map(p=>{const color=cat(p.category).color;return`<button type="button" class="quick-action" data-a="quick-log" data-id="${esc(p.id)}" aria-label="${esc(`Log ${p.label}, ${p.defaultAmount===null?'enter amount':money(p.defaultAmount)}`)}"><span class="cat-badge quick-icon" style="--cat-color:${color};background:${color}1A">${ic(p.icon)}</span><span class="quick-label">${esc(p.label)}</span><span class="quick-price ${p.defaultAmount===null?'variable':'fixed'}">${p.defaultAmount===null?'+ Amount':esc(money(p.defaultAmount))}</span></button>`}).join('')}
  </div>
+ ${S.quickPresets.length?'':'<p class="note quick-empty">Add quick-log presets in More.</p>'}</section>
  <section class="home-section"><div class="section-heading"><h2>Recent Expenses</h2><button class="see-all" data-a="all-recent">See All</button></div>${recentExpenses(list)}</section>`;
 }
 function toggleHeroBreakdown(button){
@@ -418,6 +433,31 @@ function recurringCard(){
  const rows=S.recurring.map(r=>`<div class="recurring-row"><div class="recurring-info"><strong>${esc(r.note||cat(r.cat).name)}</strong><small>${shortMoney(r.amt)} · Day ${r.day}${r.paused?' · Paused':''}</small></div><button type="button" class="switch" role="switch" aria-checked="${!r.paused}" aria-label="${esc(`${r.paused?'Resume':'Pause'} ${r.note||cat(r.cat).name}`)}" data-a="toggle-recurring" data-id="${esc(r.id)}"><span></span></button><button type="button" class="del" data-a="delete-recurring" data-id="${esc(r.id)}" aria-label="${esc(`Delete recurring ${r.note||cat(r.cat).name}`)}">${ic('trash')}</button></div>`).join('');
  return`<section class="card glass-card" id="recurring-card">${glassFx}<h2>Recurring expenses</h2>${rows||'<p class="note budget-note">No recurring expenses yet.</p>'}</section>`;
 }
+function quickPresetManager(){
+ const preset=S.quickPresets.find(p=>p.id===editingPreset);
+ const category=preset?.category||'';
+ const list=S.quickPresets.map((p,i)=>{
+  const c=S.cats.find(item=>item.id===p.category);
+  return`<div class="preset-row">${ic(p.icon)}<span class="recurring-info"><strong>${esc(p.label)}</strong><small>${esc(c?.name||'Category missing')} · ${p.defaultAmount===null?'Ask price':esc(money(p.defaultAmount))} · ${esc(p.expenseType)}</small></span><div class="preset-actions">
+   <button type="button" class="del" data-a="preset-move" data-id="${esc(p.id)}" data-v="-1" aria-label="Move ${esc(p.label)} up" ${i===0?'disabled':''}>↑</button>
+   <button type="button" class="del" data-a="preset-move" data-id="${esc(p.id)}" data-v="1" aria-label="Move ${esc(p.label)} down" ${i===S.quickPresets.length-1?'disabled':''}>↓</button>
+   <button type="button" class="del" data-a="preset-edit" data-id="${esc(p.id)}" aria-label="Edit ${esc(p.label)}">${ic('edit')}</button>
+   <button type="button" class="del" data-a="preset-delete" data-id="${esc(p.id)}" aria-label="Delete ${esc(p.label)}">${ic('trash')}</button></div></div>`;
+ }).join('');
+ const editor=presetEditorOpen?`<div class="category-editor preset-editor" id="preset-editor"><h2>${preset?'Edit preset':'Add preset'}</h2>
+  <label>Label<input id="preset-label" maxlength="40" value="${esc(preset?.label||'')}" placeholder="e.g. No Frills"></label>
+  <label>Category<select id="preset-category"><option value="">Choose a category</option>${category&&!S.cats.some(c=>c.id===category)?`<option value="${esc(category)}" selected>Missing category — choose another</option>`:''}${S.cats.map(c=>`<option value="${esc(c.id)}" ${c.id===category?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+  <label>Expense type<select id="preset-type">${Object.values(SPENDING_TYPES).map(type=>`<option ${type===(preset?.expenseType||'Necessary')?'selected':''}>${type}</option>`).join('')}</select></label>
+  <label>Icon<select id="preset-icon">${PICK.map(icon=>`<option value="${icon}" ${icon===(preset?.icon||'tag')?'selected':''}>${esc(icon)}</option>`).join('')}</select></label>
+  <label>Price mode<select id="preset-price-mode"><option value="variable" ${preset?.defaultAmount==null?'selected':''}>Ask for price</option><option value="fixed" ${preset?.defaultAmount!=null?'selected':''}>Fixed price</option></select></label>
+  <label id="preset-amount-field" ${preset?.defaultAmount==null?'hidden':''}>Default amount<input id="preset-amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${preset?.defaultAmount??''}"></label>
+  <label>Fixed-price action<select id="preset-submit"><option value="review" ${!preset?.autoSubmit?'selected':''}>Confirm amount before saving</option><option value="instant" ${preset?.autoSubmit?'selected':''}>Log instantly</option></select></label>
+  <small class="note">Ask-price presets always open the expense form.</small>
+  <button type="button" class="btn" data-a="preset-save">Save preset</button><button type="button" class="btn ghost" data-a="preset-cancel">Cancel</button></div>`:'';
+ return`<section class="card glass-card tv" id="quick-preset-card">${glassFx}<div class="category-heading"><h2 id="quick-presets-heading" tabindex="-1">Quick-Log Presets</h2><button type="button" class="add-category" data-a="preset-add">+ Add preset</button></div>
+ ${list||'<p class="note">No presets yet. Add one or reset to defaults.</p>'}
+ <button type="button" class="btn ghost preset-reset" data-a="preset-reset">Reset presets to defaults</button>${editor}</section>`;
+}
 function manage(){
  const categoryToEdit=S.cats.find(c=>c.id===editingCat);
  if(editingCat&&!categoryToEdit)editingCat=null;
@@ -432,6 +472,7 @@ function manage(){
  <div class="pick" id="pi">${PICK.map(p=>`<button data-a="pi" data-v="${p}" class="${p===newIcon?'on':''}" aria-label="${p} icon" ${iconAvailable(p)?'':'disabled'}>${ic(p)}</button>`).join('')}</div>
  <div class="pick sw" id="pc">${COL.map(c=>`<button data-a="pcol" data-v="${c}" style="background:${c}" class="${c===newCol?'on':''}" aria-label="Color ${c}" ${colorAvailable(c)?'':'disabled'}></button>`).join('')}</div>
  <button class="btn" data-a="ac" ${newIcon&&newCol?'':'disabled'}>${categoryToEdit?'Save category':'Add category'}</button><button class="btn ghost" data-a="cancel-edit-cat">Cancel</button></div>`:'<div id="category-editor" hidden></div>'}</div>
+ ${quickPresetManager()}
  ${recurringCard()}
  <div class="card glass-card tv" id="monthly-budget-card">${glassFx}<h2>Monthly budget</h2><p class="note budget-note">Track monthly spending targets across Home and Reports.</p><div class="budget-field"><span>Monthly budget</span>${budgetInput('monthly-budget')}</div><div class="budget-field"><span>Discretionary spending cap</span>${budgetInput('discretionary-budget','discretionaryBudget','Discretionary spending cap')}</div><small class="budget-help">Leave blank to remove a limit. Limits are not shared or synced.</small></div>
 
@@ -519,23 +560,25 @@ function saveBudgets(){
  save();toast('Budgets updated');return true;
 }
 
-function openSheet(id){
+function openSheet(id,preset=null){
  if(!S.cats.length){toast('Add a category first');tab='more';render();return}
  const e=id?S.exp.find(x=>x.id===id):null;
+ presetFlow=!!preset;
  editing=e?e.id:null;
  expenseStep=0;
- const initialDate=e?e.date:mk===today().slice(0,7)?today():mk+'-01';
+ const initialDate=preset?today():e?e.date:mk===today().slice(0,7)?today():mk+'-01';
  expenseCalendarMonth=initialDate.slice(0,7);
- selCat=e?e.cat:selCat&&S.cats.some(c=>c.id===selCat)?selCat:S.cats[0].id;
- selectedSpendingType=e?spendingTypeFor(e,S.cats):cat(selCat).spendingType;
+ selCat=preset?preset.category:e?e.cat:selCat&&S.cats.some(c=>c.id===selCat)?selCat:S.cats[0].id;
+ selectedSpendingType=preset?preset.expenseType.toLowerCase():e?spendingTypeFor(e,S.cats):cat(selCat).spendingType;
  $('sheet').innerHTML=`<div class="shtop"><h3 id="shh">${e?'Edit expense':'New expense'}</h3><button class="del" data-a="close" aria-label="Close">${ic('x')}</button></div>
  <div class="expense-step" data-step="0">
-  <label class="amtw"><span>${esc(sym())}</span><input id="ea" type="text" inputmode="decimal" placeholder="0.00" aria-label="Amount" value="${e?e.amt:''}" readonly><span class="amt-cursor" aria-hidden="true">|</span></label>
+  <label class="amtw"><span>${esc(sym())}</span><input id="ea" type="text" inputmode="decimal" placeholder="0.00" aria-label="Amount" value="${e?e.amt:preset?.defaultAmount??''}" ${preset?'':'readonly'}>${preset?'':'<span class="amt-cursor" aria-hidden="true">|</span>'}</label>
   <div class="quick-amounts" aria-label="Quick add amount">${[5,10,20,50].map(n=>`<button type="button" data-a="quick-amount" data-amount="${n}">+${esc(axisMoney(n))}</button>`).join('')}</div>
   <div class="calc" aria-label="Amount calculator">
    ${['1','2','3','4','5','6','7','8','9','.','0','back'].map(k=>k==='back'?`<button type="button" data-a="calc" data-key="back" aria-label="Delete digit">${ic('backspace')}</button>`:`<button type="button" data-a="calc" data-key="${k}">${k}</button>`).join('')}
   </div>
-  <button class="btn" id="amount-next" data-a="expense-next" disabled>Next</button>
+  <button class="btn" id="amount-next" data-a="${preset?'se':'expense-next'}" disabled>${preset?'Save expense':'Next'}</button>
+  ${preset?'<button type="button" class="btn ghost" data-a="expense-next">Edit details</button>':''}
  </div>
  <div class="expense-step" data-step="1" hidden>
   <button type="button" class="amount-context" data-a="expense-back"><strong id="amount-context-value">${esc(money(expenseAmount()))}</strong><span>· Edit</span></button>
@@ -551,7 +594,7 @@ function openSheet(id){
  </div>
  <div class="expense-step" data-step="3" hidden>
   <div class="details-context" id="detail-context"></div>
-  <input id="en" placeholder="Note (optional)" maxlength="40" aria-label="Note" value="${e?esc(e.note):''}">
+  <input id="en" placeholder="Note (optional)" maxlength="40" aria-label="Note" value="${esc(e?e.note:preset?.label||'')}">
   <label class="repeat-setting"><span><strong>Repeat monthly</strong><small>Auto-log on this day every month</small></span><input id="repeat-monthly" type="checkbox" ${e?.recurringId&&S.recurring.some(r=>r.id===e.recurringId&&!r.paused)?'checked':''}><span class="switch-visual" aria-hidden="true"></span></label>
   <button class="btn" id="save-exp" data-a="se" style="margin-top:10px">${e?'Save changes':'Save expense'}</button>
   <div class="step-actions"><button class="btn ghost back-btn" data-a="expense-back">Back</button>${e?`<button class="btn ghost" data-a="dx" data-id="${esc(e.id)}">Delete expense</button>`:''}</div>
@@ -560,9 +603,10 @@ function openSheet(id){
  updateExpenseForm();
  renderExpenseCalendar();
  showExpenseStep(0);
+ if(preset)$('ea').focus({preventScroll:true});
 }
 const close=()=>{
- $('ov').classList.remove('open');$('ov').inert=true;editing=null;
+ $('ov').classList.remove('open');$('ov').inert=true;editing=null;presetFlow=false;
  const triggerId=monthPickerOpen?monthPickerTriggerId:null;
  monthPickerOpen=false;monthPickerTriggerId='';
  if(triggerId)requestAnimationFrame(()=>$(triggerId)?.focus());
@@ -585,7 +629,10 @@ function selectSpendingType(type){
   const selected=button.dataset.v===type;button.classList.toggle('on',selected);button.setAttribute('aria-pressed',String(selected));
  });
 }
-const expenseAmount=()=>Number.parseFloat($('ea')?.value||'')||0;
+const expenseAmount=()=>{
+ const value=$('ea')?.value||'';
+ return /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)?Number(value):0;
+};
 function updateDateContext(){
  const context=$('date-context');if(!context)return;
  context.innerHTML=`<strong>${esc(money(expenseAmount()))}</strong><span>·</span><span>${esc(cat(selCat).name)}</span>`;
@@ -595,7 +642,7 @@ function showExpenseStep(step){
  expenseStep=Math.max(0,Math.min(3,step));
  if(expenseStep===3){
   const date=new Date($('ed').value+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-  $('detail-context').textContent=`${date} · ${SPENDING_TYPES[selectedSpendingType]}`;
+  $('detail-context').textContent=presetFlow?`${money(expenseAmount())} · ${cat(selCat).name} · ${date} · ${SPENDING_TYPES[selectedSpendingType]}`:`${date} · ${SPENDING_TYPES[selectedSpendingType]}`;
  }
  document.querySelectorAll('.expense-step').forEach(el=>{el.hidden=Number(el.dataset.step)!==expenseStep});
  const titles=['Enter amount','Select category','Select date','Add a note'];
@@ -648,6 +695,7 @@ function saveExp(){
  if(!validExpenseDate(date)){toast('Choose a valid date');$('ed').focus();return}
  const data={cat:selCat,amt:Math.round(amount*100)/100,note:$('en').value.trim(),date,spendingType:selectedSpendingType};
  generateRecurring();
+ const previous=JSON.stringify(S);
  const e=editing&&S.exp.find(x=>x.id===editing),entry=e||{id:uid()},previousDate=entry.date;
  const template=entry.recurringId&&S.recurring.find(r=>r.id===entry.recurringId);
  Object.assign(entry,data);
@@ -666,7 +714,40 @@ function saveExp(){
   }
  }else if(template)template.paused=true;
  if(!e)S.exp.push(entry);
- save();buzz();close();mk=date.slice(0,7);render();toast(e?'Changes saved':'Expense saved');
+ if(!save()){S=JSON.parse(previous);return}
+ buzz();close();mk=date.slice(0,7);render();toast(e?'Changes saved':'Expense saved');
+}
+function quickLog(id){
+ const preset=S.quickPresets.find(p=>p.id===id);
+ if(!preset)return;
+ if(!S.cats.some(c=>c.id===preset.category)){toast('Choose a category for this preset in More');return}
+ if(preset.defaultAmount===null||!preset.autoSubmit){openSheet(null,preset);return}
+ generateRecurring();
+ const entry={id:uid(),cat:preset.category,amt:preset.defaultAmount,note:preset.label,date:today(),spendingType:preset.expenseType.toLowerCase()};
+ S.exp.push(entry);
+ if(!save()){S.exp.pop();return}
+ mk=entry.date.slice(0,7);buzz();render();
+ toast('Expense logged',()=>{
+  const index=S.exp.findIndex(e=>e.id===entry.id);
+  if(index>=0)S.exp.splice(index,1);
+ },'Expense removed');
+}
+function setQuickPresets(presets){
+ const previous=S.quickPresets;S.quickPresets=presets;
+ if(!save()){S.quickPresets=previous;return false}
+ return true;
+}
+function saveQuickPreset(){
+ const label=$('preset-label').value.trim(),category=$('preset-category').value,expenseType=$('preset-type').value,icon=$('preset-icon').value,priceMode=$('preset-price-mode').value,amount=$('preset-amount').value.trim(),submit=$('preset-submit').value;
+ if(!label){toast('Enter a preset label');$('preset-label').focus();return}
+ if(!S.cats.some(c=>c.id===category)){toast('Choose a category');$('preset-category').focus();return}
+ if(!Object.values(SPENDING_TYPES).includes(expenseType)||!PICK.includes(icon)||!['fixed','variable'].includes(priceMode)||!['review','instant'].includes(submit)){toast('Choose valid preset options');return}
+ if(priceMode==='fixed'&&(!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(amount)||!validAmount(amount))){toast('Enter a valid fixed price');$('preset-amount').focus();return}
+ const preset={id:editingPreset||'p'+uid(),label:label.slice(0,40),category,expenseType,icon,defaultAmount:priceMode==='fixed'?roundedAmount(amount):null,autoSubmit:submit==='instant'};
+ const index=S.quickPresets.findIndex(p=>p.id===editingPreset),presets=[...S.quickPresets];
+ if(index>=0)presets[index]=preset;else presets.push(preset);
+ if(!setQuickPresets(presets))return;
+ editingPreset=null;presetEditorOpen=false;render();toast('Preset saved');
 }
 function delExp(id){
  const i=S.exp.findIndex(e=>e.id===id);if(i<0)return;
@@ -753,6 +834,37 @@ document.addEventListener('click',ev=>{
  if(a==='tab'){tab=v;fcat=null;q='';spendingFilter='all';render();scrollTo({top:0})}
  else if(a==='hero-toggle')toggleHeroBreakdown(b);
  else if(a==='add')openSheet();
+ else if(a==='quick-log')quickLog(id);
+ else if(a==='preset-settings'){
+  tab='more';render();
+  requestAnimationFrame(()=>{
+   $('quick-presets-heading')?.focus({preventScroll:true});
+   $('quick-preset-card')?.scrollIntoView({behavior:reduced.matches?'auto':'smooth',block:'start'});
+  });
+ }
+ else if(a==='preset-add'){editingPreset=null;presetEditorOpen=true;render();$('preset-label').focus()}
+ else if(a==='preset-edit'){editingPreset=id;presetEditorOpen=true;render();$('preset-label').focus()}
+ else if(a==='preset-cancel'){editingPreset=null;presetEditorOpen=false;render()}
+ else if(a==='preset-save')saveQuickPreset();
+ else if(a==='preset-move'){
+  const index=S.quickPresets.findIndex(p=>p.id===id),target=index+Number(v);
+  if(index>=0&&Math.abs(Number(v))===1&&target>=0&&target<S.quickPresets.length){
+   const presets=[...S.quickPresets];[presets[index],presets[target]]=[presets[target],presets[index]];
+   if(setQuickPresets(presets)){render();toast('Preset moved')}
+  }
+ }
+ else if(a==='preset-delete'){
+  const preset=S.quickPresets.find(p=>p.id===id);
+  if(preset&&confirm(`Delete the ${preset.label} preset?`)&&setQuickPresets(S.quickPresets.filter(p=>p.id!==id))){
+   if(editingPreset===id){editingPreset=null;presetEditorOpen=false}
+   render();toast('Preset deleted');
+  }
+ }
+ else if(a==='preset-reset'){
+  if(confirm('Replace all quick-log presets with the defaults?')&&setQuickPresets(defaultQuickPresets(S.cats))){
+   editingPreset=null;presetEditorOpen=false;render();toast('Presets reset');
+  }
+ }
  else if(a==='month-picker')openMonthPicker();
  else if(a==='mp-year'){monthPickerYear+=Number(v);renderMonthPicker()}
  else if(a==='mp-select'&&/^\d{4}-\d{2}$/.test(v)&&v>='2000-01'&&v<=latestMonth()){mk=v;close();render();scrollTo({top:0})}
@@ -804,7 +916,12 @@ document.addEventListener('click',ev=>{
  else if(a==='pcol'&&colorAvailable(v)){newCol=v;document.querySelectorAll('#pc button').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a==='ac')saveCat();
  else if(a==='cancel-edit-cat'){editingCat=null;categoryEditorOpen=false;render();document.querySelector('[data-a="add-category"]')?.focus()}
- else if(a==='undo'&&undoFn){undoFn();undoFn=null;save();render();toast('Restored')}
+ else if(a==='undo'&&undoFn){
+  const previous=JSON.stringify(S),action=undoFn,message=undoMessage;
+  undoFn=null;action();
+  if(!save()){S=JSON.parse(previous);render();return}
+  render();toast(message);
+ }
  else if(a==='csv')exportCsv();
  else if(a==='bk'){download(`pocketbook-backup-${today()}.json`,JSON.stringify(S,null,1),'application/json');toast('Backup saved')}
  else if(a==='rs')restore();
@@ -813,6 +930,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('change',ev=>{
  const t=ev.target;
  if(t.id==='cur'){S.currency=t.value;setFmt();save();render();toast('Currency: '+S.currency)}
+ else if(t.id==='preset-price-mode')$('preset-amount-field').hidden=t.value!=='fixed';
  else if(t.id==='monthly-budget'){
   if(saveBudget(t))t.value=S.budget||'';
  }
@@ -850,7 +968,7 @@ document.addEventListener('keydown',ev=>{
  if($('ov').classList.contains('open')){
   if(ev.key==='Escape'){const wasPickerOrBudget=monthPickerOpen||budgetModalOpen;close();if(!wasPickerOrBudget)document.querySelector('.nav-add')?.focus();return}
   if(ev.key==='Enter'&&budgetModalOpen&&(t.id==='budget-modal-input'||t.id==='cap-modal-input')){ev.preventDefault();if(saveBudgets()){close();render()}return}
-  if(ev.key==='Enter'&&!monthPickerOpen&&!budgetModalOpen&&t.tagName==='INPUT'){ev.preventDefault();if(expenseStep<3)showExpenseStep(expenseStep+1);else saveExp();return}
+  if(ev.key==='Enter'&&!monthPickerOpen&&!budgetModalOpen&&t.tagName==='INPUT'){ev.preventDefault();if(presetFlow&&expenseStep===0)saveExp();else if(expenseStep<3)showExpenseStep(expenseStep+1);else saveExp();return}
  }
  if(ev.key==='Enter'&&t.id==='cn'){saveCat();return}
  if((ev.key==='Enter'||ev.key===' ')&&t.matches('[role=button][data-a]')){ev.preventDefault();t.dispatchEvent(new MouseEvent('click',{bubbles:true}))}

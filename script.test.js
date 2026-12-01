@@ -14,7 +14,8 @@ function app(now = '2026-11-21T12:00:00') {
   document: {
    getElementById: id => elements.get(id),
    querySelectorAll: () => [],
-   addEventListener() {}
+   listeners: {},
+   addEventListener(type, handler) {this.listeners[type] = handler}
   },
   localStorage: {getItem: () => null, setItem() {}},
   matchMedia: () => ({matches: true}),
@@ -29,6 +30,127 @@ function app(now = '2026-11-21T12:00:00') {
  vm.runInContext(source, context);
  return code => vm.runInContext(code, context);
 }
+
+test('quick presets migrate old data and survive backup and empty lists', () => {
+ const run = app();
+ assert.deepEqual(JSON.parse(run('JSON.stringify(S.quickPresets.map(p=>[p.label,p.category,p.expenseType,p.defaultAmount,p.autoSubmit]))')), [
+  ['TTC', 'c8', 'Necessary', 6.6, true], ['No Frills', 'c0', 'Necessary', null, false],
+  ['Coffee', 'c6', 'Discretionary', 4.5, false], ['Lunch', 'c6', 'Discretionary', 15, false]
+ ]);
+ run('let backup=JSON.parse(JSON.stringify(S));delete backup.quickPresets;S=normalize(backup)');
+ assert.equal(run('S.quickPresets.length'), 4);
+ run("S.quickPresets[1].label='Market';S.quickPresets[1].autoSubmit=true;S=normalize(JSON.parse(JSON.stringify(S)))");
+ assert.deepEqual(JSON.parse(run('JSON.stringify(S.quickPresets[1])')), {
+  id:'preset-default-1', label:'Market', category:'c0', expenseType:'Necessary',
+  icon:'cart', defaultAmount:null, autoSubmit:true
+ });
+ run('S.quickPresets=[];S=normalize(JSON.parse(JSON.stringify(S)))');
+ assert.equal(run('S.quickPresets.length'), 0);
+});
+
+test('quick add displays preset details and Edit opens the preset manager', () => {
+ const run = app();
+ run("S.quickPresets[1].label='<Market>';S.quickPresets[1].icon='coffee'");
+ const html = run('overview(monthExp(mk),sum(monthExp(mk)))');
+ assert.match(html, /<h2 id="quick-heading">Quick Add<\/h2>/);
+ assert.match(html, /data-a="preset-settings" aria-label="Edit quick-log presets"/);
+ assert.match(html, /class="cat-badge quick-icon" style="--cat-color:#059669;background:#0596691A"/);
+ assert.match(html, /class="quick-label">&lt;Market&gt;<\/span><span class="quick-price variable">\+ Amount<\/span>/);
+ assert.match(html, /class="quick-price fixed">\$6\.60<\/span>/);
+ run(`let focused=false,scrolled=false;
+ const getOriginal=document.getElementById;
+ document.getElementById=id=>id==='quick-presets-heading'?{focus:()=>focused=true}:id==='quick-preset-card'?{scrollIntoView:()=>scrolled=true}:getOriginal(id);
+ render=()=>{};requestAnimationFrame=cb=>cb();
+ const button={dataset:{a:'preset-settings'}};document.listeners.click({target:{closest:()=>button}})`);
+ assert.equal(run('tab'), 'more');
+ assert.equal(run('focused&&scrolled'), true);
+});
+
+test('instant preset logs today, persists and undoes only the new expense', () => {
+ const run = app();
+ run(`let saved,notice;
+ localStorage.setItem=(key,value)=>saved=value;
+ toast=(message,undo,successMessage='Restored')=>{notice=message;undoFn=undo||null;undoMessage=successMessage};
+ S.exp.push({id:'older',cat:'c8',amt:1,note:'Old',date:'2026-10-01',spendingType:'necessary'});
+ mk='2026-10';quickLog('preset-default-0')`);
+ assert.equal(run('mk'), '2026-11');
+ assert.deepEqual(JSON.parse(run('saved')).exp.map(e=>[e.note,e.amt,e.date,e.cat,e.spendingType]), [
+  ['Old', 1, '2026-10-01', 'c8', 'necessary'], ['TTC', 6.6, '2026-11-21', 'c8', 'necessary']
+ ]);
+ assert.equal(run("sum(monthExp(mk))"), 6.6);
+ assert.match(run('recentExpenses(monthExp(mk))'), /TTC/);
+ assert.equal(run('notice'), 'Expense logged');
+ run(`const button={dataset:{a:'undo'}};document.listeners.click({target:{closest:()=>button}})`);
+ assert.deepEqual(JSON.parse(run('saved')).exp.map(e=>e.id), ['older']);
+ assert.equal(run('notice'), 'Expense removed');
+});
+
+test('preset modes open review, reject missing categories and handle storage failures', () => {
+ const run = app();
+ run(`let opened,notice;
+ toast=(message,undo,successMessage='Restored')=>{notice=message;undoFn=undo||null;undoMessage=successMessage};
+ openSheet=(id,preset)=>opened=preset;
+ S.quickPresets[1].autoSubmit=true;quickLog('preset-default-1')`);
+ assert.equal(run('opened.label'), 'No Frills');
+ assert.equal(run('S.exp.length'), 0);
+ run("opened=null;quickLog('preset-default-2')");
+ assert.equal(run('opened.label'), 'Coffee');
+ run("S.cats=S.cats.filter(c=>c.id!=='c8');quickLog('preset-default-0')");
+ assert.match(run('notice'), /category/);
+ run(`S=fresh();localStorage.setItem=()=>{throw new Error('full')};quickLog('preset-default-0')`);
+ assert.equal(run('S.exp.length'), 0);
+ assert.match(run('notice'), /Could not save/);
+ run(`localStorage.setItem=()=>{};quickLog('preset-default-0');
+ localStorage.setItem=()=>{throw new Error('full')};
+ const button={dataset:{a:'undo'}};document.listeners.click({target:{closest:()=>button}})`);
+ assert.equal(run('S.exp.length'), 1);
+ assert.match(run('notice'), /Could not save/);
+});
+
+test('quick add saves from the amount screen and keeps details editable', () => {
+ const run = app();
+ run(`let focused=false;
+ const sheet={innerHTML:''},ov={classList:{add(){},remove(){},contains:()=>true},inert:true};
+ const amount={value:'12.34',tagName:'INPUT',focus(){focused=true},closest:()=>null};
+ const fields={sheet,ov,ea:amount,ed:{value:'2026-11-21'},en:{value:'No Frills'},'repeat-monthly':{checked:false}};
+ const getOriginal=document.getElementById;document.getElementById=id=>fields[id]||getOriginal(id);
+ updateExpenseForm=()=>{};renderExpenseCalendar=()=>{};showExpenseStep=()=>{};
+ openSheet(null,S.quickPresets[1])`);
+ assert.match(run('sheet.innerHTML'), /id="amount-next" data-a="se" disabled>Save expense/);
+ assert.match(run('sheet.innerHTML'), /data-a="expense-next">Edit details/);
+ assert.equal(run('focused'), true);
+ run(`let saved,notice,prevented=false;localStorage.setItem=(key,value)=>saved=value;
+ toast=message=>notice=message;render=()=>{};
+ document.listeners.keydown({target:amount,key:'Enter',preventDefault(){prevented=true}})`);
+ assert.equal(run('prevented'), true);
+ assert.deepEqual(JSON.parse(run('saved')).exp.map(e=>[e.note,e.cat,e.amt,e.date,e.spendingType]), [
+  ['No Frills','c0',12.34,'2026-11-21','necessary']
+ ]);
+ assert.equal(run('notice'), 'Expense saved');
+});
+
+test('preset editor validates and persists configurable fields without losing prior data', () => {
+ const run = app();
+ run(`let saved,notice;
+ localStorage.setItem=(key,value)=>saved=value;toast=message=>notice=message;
+ const fields={
+  'preset-label':{value:' Bakery ',focus(){}},'preset-category':{value:'c6',focus(){}},
+  'preset-type':{value:'Discretionary'},'preset-icon':{value:'coffee'},
+  'preset-price-mode':{value:'fixed'},'preset-amount':{value:'8.755',focus(){}},'preset-submit':{value:'instant'}
+ };
+ const getOriginal=document.getElementById;document.getElementById=id=>fields[id]||getOriginal(id);
+ saveQuickPreset()`);
+ assert.equal(run('S.quickPresets.length'), 4);
+ assert.match(run('notice'), /valid fixed price/);
+ run("fields['preset-amount'].value='8.75';saveQuickPreset()");
+ const preset = JSON.parse(run('saved')).quickPresets.at(-1);
+ assert.deepEqual({...preset, id:'generated'}, {
+  id:'generated', label:'Bakery', category:'c6', expenseType:'Discretionary',
+  icon:'coffee', defaultAmount:8.75, autoSubmit:true
+ });
+ run("editingPreset=S.quickPresets.at(-1).id;fields['preset-price-mode'].value='variable';saveQuickPreset()");
+ assert.equal(JSON.parse(run('saved')).quickPresets.at(-1).defaultAmount, null);
+});
 
 test('category defaults migrate legacy expenses and preserve saved overrides', () => {
  const run = app();

@@ -541,11 +541,23 @@ h1 {
    background: #FBBF24
 }
 
+.quick-section {
+   margin: 12px 0 24px
+}
+
 .quick-actions {
    display: grid;
    grid-template-columns: repeat(4, minmax(0, 1fr));
-   gap: 8px;
-   margin: 12px 0 24px
+   gap: 8px
+}
+
+.quick-action:only-child {
+   grid-column: 1 / -1
+}
+
+.quick-action:first-child:nth-last-child(2),
+.quick-action:first-child:nth-last-child(2) ~ .quick-action {
+   grid-column: span 2
 }
 
 .quick-action {
@@ -555,27 +567,68 @@ h1 {
    flex-direction: column;
    align-items: center;
    justify-content: center;
-   gap: 8px;
-   padding: 9px 4px;
-   border: 1px solid var(--bd);
-   border-radius: 18px;
+   gap: 5px;
+   padding: 12px 8px;
+   border: 1px solid rgba(15, 23, 42, .06);
+   border-radius: 16px;
    background: var(--sf);
-   box-shadow: 0 3px 12px rgba(15, 23, 42, .035);
-   font-size: .67rem;
-   font-weight: 700;
+   box-shadow: 0 2px 8px rgba(15, 23, 42, .04);
    line-height: 1.2;
    text-align: center;
    transition: transform .15s, box-shadow .15s
 }
 
 .quick-action:active {
-   transform: scale(.96)
+   transform: scale(.97)
 }
 
-.quick-action svg.i {
-   width: 21px;
-   height: 21px;
-   color: #0F172A
+.quick-action .quick-icon {
+   width: 32px;
+   height: 32px;
+   border-radius: 10px
+}
+
+.quick-action .quick-icon svg.i {
+   width: 18px;
+   height: 18px
+}
+
+.quick-action .quick-label {
+   max-width: 100%;
+   overflow: hidden;
+   color: #0F172A;
+   font-size: 13px;
+   font-weight: 600;
+   text-overflow: ellipsis;
+   white-space: nowrap
+}
+
+.quick-action .quick-price {
+   max-width: calc(100% + 18px);
+   min-height: 20px;
+   padding: 3px 8px;
+   overflow: hidden;
+   border-radius: 999px;
+   font-size: 11px;
+   font-weight: 600;
+   font-variant-numeric: tabular-nums;
+   line-height: 14px;
+   text-overflow: ellipsis;
+   white-space: nowrap
+}
+
+.quick-price.fixed {
+   background: #EEF2FF;
+   color: #3730A3
+}
+
+.quick-price.variable {
+   background: #F1F5F9;
+   color: #475569
+}
+
+.quick-empty {
+   margin: 0
 }
 
 .home-section {
@@ -1712,6 +1765,53 @@ h1 {
    margin-top: 18px;
    padding-top: 18px;
    border-top: 1px solid var(--bd)
+}
+
+.preset-row {
+   display: flex;
+   align-items: center;
+   gap: 10px;
+   padding: 10px 0;
+   border-top: 1px solid var(--bd)
+}
+
+.preset-row > svg.i {
+   flex: none;
+   width: 21px;
+   height: 21px;
+   color: var(--ac)
+}
+
+.preset-actions {
+   display: flex;
+   flex: none;
+   gap: 2px
+}
+
+.preset-actions .del {
+   position: static;
+   width: 30px;
+   height: 36px
+}
+
+.preset-actions .del:disabled {
+   opacity: .3
+}
+
+.preset-reset {
+   margin-top: 8px
+}
+
+.preset-editor label {
+   display: grid;
+   gap: 6px;
+   margin: 12px 0;
+   font-size: .75rem;
+   font-weight: 700
+}
+
+.preset-editor label[hidden] {
+   display: none
 }
 
 .category-limit-track {

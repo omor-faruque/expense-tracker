@@ -25,6 +25,22 @@ and category filters. Deleted expenses can be restored using Undo.
 Older expenses and backups receive category defaults when loaded. Spending
 types are included in JSON backups and the CSV export's Spending Type column.
 
+## Quick-log presets
+
+Manage quick-log presets in More, or tap Edit beside Quick Add on Home: add,
+edit, reorder, delete, or reset them.
+Each preset has a label, category, spending type, icon, optional fixed amount,
+and a choice to log instantly or confirm the amount first. Starter presets include an
+instant TTC fare and an ask-price No Frills entry. All configured presets
+appear on Home. Presets and their order are saved locally and in JSON backups.
+Older backups receive the starter presets; an explicitly empty list stays empty.
+
+An instant fixed-price preset logs today's expense and offers Undo. Other
+presets open a pre-filled expense sheet: enter or adjust the amount and save.
+Use Edit details to change the category, date, or note before saving.
+If a preset's category is deleted, edit the preset to choose another category
+before using it.
+
 ## Recurring expenses
 
 Turn on Repeat monthly on the final expense step to create a monthly schedule.
