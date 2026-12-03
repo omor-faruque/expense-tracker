@@ -141,7 +141,7 @@ const today=()=>iso(new Date());
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const buzz=()=>navigator.vibrate&&navigator.vibrate(8);
 
-let tab='ov',mk=today().slice(0,7),selCat=null,newIcon='tag',newCol=COL[0],editing=null,editingCat=null,expenseStep=0,expenseCalendarMonth=today().slice(0,7),backspaceTimer=null,backspaceHoldTriggered=false,reportCache=null,fcat=null,q='',undoFn=null;
+let dateStepOpen=false,tab='ov',mk=today().slice(0,7),selCat=null,newIcon='tag',newCol=COL[0],editing=null,editingCat=null,expenseStep=0,expenseCalendarMonth=today().slice(0,7),backspaceTimer=null,backspaceHoldTriggered=false,reportCache=null,fcat=null,q='',undoFn=null;
 let selectedSpendingType='necessary';
 let presetEditorOpen=false,editingPreset=null,presetFlow=false,undoMessage='Restored';
 let reportMode='cumulative';
@@ -579,14 +579,14 @@ function openSheet(id,preset=null){
  const e=id?S.exp.find(x=>x.id===id):null;
  presetFlow=!!preset;
  editing=e?e.id:null;
- expenseStep=0;
+ expenseStep=0;dateStepOpen=!!e;
  const initialDate=preset?today():e?e.date:mk===today().slice(0,7)?today():mk+'-01';
  expenseCalendarMonth=initialDate.slice(0,7);
  selCat=preset?preset.category:e?e.cat:selCat&&S.cats.some(c=>c.id===selCat)?selCat:S.cats[0].id;
  selectedSpendingType=preset?preset.expenseType.toLowerCase():e?spendingTypeFor(e,S.cats):cat(selCat).spendingType;
  $('sheet').innerHTML=`<div class="shtop"><h3 id="shh">${e?'Edit expense':'New expense'}</h3><button class="del" data-a="close" aria-label="Close">${ic('x')}</button></div>
  <div class="expense-step" data-step="0">
-  <label class="amtw"><span>${esc(sym())}</span><input id="ea" type="text" inputmode="decimal" placeholder="0.00" aria-label="Amount" value="${e?e.amt:preset?.defaultAmount??''}" ${preset?'':'readonly'}>${preset?'':'<span class="amt-cursor" aria-hidden="true">|</span>'}</label>
+  <label class="amtw"><span>${esc(sym())}</span><input id="ea" type="text" inputmode="none" placeholder="0.00" aria-label="Amount" value="${e?e.amt:preset?.defaultAmount??''}" readonly>${'<span class="amt-cursor" aria-hidden="true">|</span>'}</label>
   <div class="quick-amounts" aria-label="Quick add amount">${[5,10,20,50].map(n=>`<button type="button" data-a="quick-amount" data-amount="${n}">+${esc(axisMoney(n))}</button>`).join('')}</div>
   <div class="calc" aria-label="Amount calculator">
    ${['1','2','3','4','5','6','7','8','9','.','0','back'].map(k=>k==='back'?`<button type="button" data-a="calc" data-key="back" aria-label="Delete digit">${ic('backspace')}</button>`:`<button type="button" data-a="calc" data-key="${k}">${k}</button>`).join('')}
@@ -607,7 +607,7 @@ function openSheet(id,preset=null){
   <div class="step-actions"><button class="btn ghost back-btn" data-a="expense-back">Back</button><button class="btn" data-a="expense-next">Next</button></div>
  </div>
  <div class="expense-step" data-step="3" hidden>
-  <div class="details-context" id="detail-context"></div>
+  <div class="details-context-row"><div class="details-context" id="detail-context"></div><button type="button" class="btn ghost" data-a="edit-date">Edit date</button></div>
   <input id="en" placeholder="Note (optional)" maxlength="40" aria-label="Note" value="${esc(e?e.note:preset?.label||'')}">
   <label class="repeat-setting"><span><strong>Repeat monthly</strong><small>Auto-log on this day every month</small></span><input id="repeat-monthly" type="checkbox" ${e?.recurringId&&S.recurring.some(r=>r.id===e.recurringId&&!r.paused)?'checked':''}><span class="switch-visual" aria-hidden="true"></span></label>
   <button class="btn" id="save-exp" data-a="se" style="margin-top:10px">${e?'Save changes':'Save expense'}</button>
@@ -617,7 +617,6 @@ function openSheet(id,preset=null){
  updateExpenseForm();
  renderExpenseCalendar();
  showExpenseStep(0);
- if(preset)$('ea').focus({preventScroll:true});
 }
 const close=()=>{
  $('ov').classList.remove('open');$('ov').inert=true;editing=null;presetFlow=false;
@@ -653,6 +652,7 @@ function updateDateContext(){
 }
 function showExpenseStep(step){
  if(step>0&&expenseAmount()<=0){toast('Enter an amount greater than zero');return}
+ if(step===2&&!dateStepOpen)step=expenseStep>2?1:3;
  expenseStep=Math.max(0,Math.min(3,step));
  if(expenseStep===3){
   const date=new Date($('ed').value+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
@@ -918,6 +918,7 @@ document.addEventListener('click',ev=>{
   else enterCalculatorKey(b.dataset.key);
  }
  else if(a==='quick-amount')addQuickAmount(Number(b.dataset.amount));
+ else if(a==='edit-date'){dateStepOpen=true;showExpenseStep(2)}
  else if(a==='expense-next')showExpenseStep(expenseStep+1);
  else if(a==='expense-back')showExpenseStep(expenseStep-1);
  else if(a==='cal-prev'){expenseCalendarMonth=shift(expenseCalendarMonth,-1);renderExpenseCalendar()}

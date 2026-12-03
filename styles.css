@@ -3213,3 +3213,14 @@ input:focus {
       background: #fff
    }
 }
+.details-context-row {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 10px
+}
+
+.details-context-row .btn {
+   width: auto;
+   padding: 8px 14px
+}

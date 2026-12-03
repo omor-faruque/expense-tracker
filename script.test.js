@@ -118,7 +118,7 @@ test('quick add saves from the amount screen and keeps details editable', () => 
  openSheet(null,S.quickPresets[1])`);
  assert.match(run('sheet.innerHTML'), /id="amount-next" data-a="se" disabled>Save expense/);
  assert.match(run('sheet.innerHTML'), /data-a="expense-next">Edit details/);
- assert.equal(run('focused'), true);
+ assert.equal(run('focused'), false);
  run(`let saved,notice,prevented=false;localStorage.setItem=(key,value)=>saved=value;
  toast=message=>notice=message;render=()=>{};
  document.listeners.keydown({target:amount,key:'Enter',preventDefault(){prevented=true}})`);
