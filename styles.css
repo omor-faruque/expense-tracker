@@ -3224,3 +3224,43 @@ input:focus {
    width: auto;
    padding: 8px 14px
 }
+
+.cat-compact {
+   display: flex;
+   flex-direction: column;
+   gap: 2px;
+   margin-bottom: 10px;
+   max-height: 220px;
+   overflow-y: auto;
+   overscroll-behavior: contain;
+   -webkit-overflow-scrolling: touch
+}
+
+.cat-compact-row {
+   display: flex;
+   align-items: center;
+   gap: 10px;
+   padding: 6px 0
+}
+
+.cat-compact-row .ic {
+   flex: none;
+   transform: scale(.8)
+}
+
+.cat-compact-name {
+   flex: 1;
+   min-width: 0;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+   font-weight: 600;
+   font-size: .9rem
+}
+
+.cat-compact-name small {
+   display: block;
+   color: var(--mu);
+   font-size: .7rem;
+   font-weight: 500
+}
